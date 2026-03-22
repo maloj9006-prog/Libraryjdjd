@@ -1,0 +1,417 @@
+local Library = {}
+
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+local Players = game:GetService("Players")
+
+local Theme = {
+    BG = Color3.fromRGB(22, 22, 30),
+    Card = Color3.fromRGB(32, 32, 42),
+    Accent = Color3.fromRGB(90, 110, 255),
+    Text = Color3.fromRGB(240, 240, 240),
+    Dim = Color3.fromRGB(140, 140, 155),
+    Border = Color3.fromRGB(50, 50, 65)
+}
+
+local function tween(obj, props, t)
+    TweenService:Create(obj, TweenInfo.new(t or 0.15, Enum.EasingStyle.Quad), props):Play()
+end
+
+local function make(class, parent, props)
+    local obj = Instance.new(class)
+    if props then
+        for k, v in pairs(props) do
+            obj[k] = v
+        end
+    end
+    obj.Parent = parent
+    return obj
+end
+
+local function corner(obj, r)
+    make("UICorner", obj, {CornerRadius = UDim.new(0, r or 6)})
+end
+
+local function stroke(obj)
+    make("UIStroke", obj, {Color = Theme.Border, Thickness = 1})
+end
+
+function Library:Window(title)
+
+    local gui = make("ScreenGui", game.CoreGui, {
+        Name = "Lib_" .. tostring(math.random(1000, 9999)),
+        ResetOnSpawn = false
+    })
+
+    local main = make("Frame", gui, {
+        BackgroundColor3 = Theme.BG,
+        Position = UDim2.new(0.5, -250, 0.5, -175),
+        Size = UDim2.new(0, 500, 0, 350)
+    })
+    corner(main, 10)
+    stroke(main)
+
+    local bar = make("Frame", main, {
+        BackgroundColor3 = Theme.Card,
+        Size = UDim2.new(1, 0, 0, 38),
+        BorderSizePixel = 0
+    })
+    corner(bar, 10)
+    make("Frame", bar, {
+        BackgroundColor3 = Theme.Card,
+        Position = UDim2.new(0, 0, 1, -8),
+        Size = UDim2.new(1, 0, 0, 8),
+        BorderSizePixel = 0
+    })
+
+    make("TextLabel", bar, {
+        BackgroundTransparency = 1,
+        Position = UDim2.new(0, 14, 0, 0),
+        Size = UDim2.new(0.6, 0, 1, 0),
+        Font = Enum.Font.GothamBold,
+        Text = title or "Script Hub",
+        TextColor3 = Theme.Text,
+        TextSize = 15,
+        TextXAlignment = Enum.TextXAlignment.Left
+    })
+
+    local closeBtn = make("TextButton", bar, {
+        BackgroundColor3 = Color3.fromRGB(255, 70, 70),
+        Position = UDim2.new(1, -32, 0.5, -8),
+        Size = UDim2.new(0, 16, 0, 16),
+        Text = ""
+    })
+    corner(closeBtn, 8)
+    closeBtn.MouseButton1Click:Connect(function()
+        gui:Destroy()
+    end)
+
+    local minBtn = make("TextButton", bar, {
+        BackgroundColor3 = Color3.fromRGB(255, 180, 40),
+        Position = UDim2.new(1, -56, 0.5, -8),
+        Size = UDim2.new(0, 16, 0, 16),
+        Text = ""
+    })
+    corner(minBtn, 8)
+
+    local isMin = false
+    minBtn.MouseButton1Click:Connect(function()
+        isMin = not isMin
+        tween(main, {Size = isMin and UDim2.new(0, 500, 0, 38) or UDim2.new(0, 500, 0, 350)}, 0.25)
+    end)
+
+    local drag, dStart, fStart
+    bar.InputBegan:Connect(function(i)
+        if i.UserInputType == Enum.UserInputType.MouseButton1 then
+            drag = true
+            dStart = i.Position
+            fStart = main.Position
+        end
+    end)
+    bar.InputEnded:Connect(function(i)
+        if i.UserInputType == Enum.UserInputType.MouseButton1 then drag = false end
+    end)
+    UserInputService.InputChanged:Connect(function(i)
+        if drag and i.UserInputType == Enum.UserInputType.MouseMovement then
+            local d = i.Position - dStart
+            main.Position = UDim2.new(fStart.X.Scale, fStart.X.Offset + d.X, fStart.Y.Scale, fStart.Y.Offset + d.Y)
+        end
+    end)
+
+    local tabBar = make("Frame", main, {
+        BackgroundColor3 = Theme.Card,
+        Position = UDim2.new(0, 0, 0, 38),
+        Size = UDim2.new(0, 120, 1, -38),
+        BorderSizePixel = 0
+    })
+    corner(tabBar, 10)
+    make("Frame", tabBar, {
+        BackgroundColor3 = Theme.Card,
+        Position = UDim2.new(1, -8, 0, 0),
+        Size = UDim2.new(0, 8, 1, 0),
+        BorderSizePixel = 0
+    })
+
+    local tabList = make("ScrollingFrame", tabBar, {
+        BackgroundTransparency = 1,
+        Position = UDim2.new(0, 4, 0, 8),
+        Size = UDim2.new(1, -8, 1, -16),
+        ScrollBarThickness = 0
+    })
+    make("UIListLayout", tabList, {Padding = UDim.new(0, 4), HorizontalAlignment = Enum.HorizontalAlignment.Center})
+
+    local content = make("Frame", main, {
+        BackgroundTransparency = 1,
+        Position = UDim2.new(0, 130, 0, 46),
+        Size = UDim2.new(1, -140, 1, -54)
+    })
+
+    local win = {}
+    win.active = nil
+
+    function win:Tab(name)
+        local btn = make("TextButton", tabList, {
+            BackgroundColor3 = Theme.BG,
+            BackgroundTransparency = 1,
+            Size = UDim2.new(1, 0, 0, 30),
+            Font = Enum.Font.Gotham,
+            Text = name,
+            TextColor3 = Theme.Dim,
+            TextSize = 12,
+            AutoButtonColor = false
+        })
+        corner(btn, 5)
+
+        local page = make("ScrollingFrame", content, {
+            BackgroundTransparency = 1,
+            Size = UDim2.new(1, 0, 1, 0),
+            ScrollBarThickness = 2,
+            ScrollBarImageColor3 = Theme.Accent,
+            Visible = false,
+            CanvasSize = UDim2.new(0, 0, 0, 0)
+        })
+        local layout = make("UIListLayout", page, {Padding = UDim.new(0, 6)})
+        make("UIPadding", page, {PaddingTop = UDim.new(0, 2), PaddingRight = UDim.new(0, 4)})
+
+        layout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
+            page.CanvasSize = UDim2.new(0, 0, 0, layout.AbsoluteContentSize.Y + 8)
+        end)
+
+        local function selectThis()
+            if win.active then
+                win.active.page.Visible = false
+                tween(win.active.btn, {BackgroundTransparency = 1, TextColor3 = Theme.Dim})
+            end
+            page.Visible = true
+            tween(btn, {BackgroundTransparency = 0.6, TextColor3 = Theme.Text})
+            win.active = {page = page, btn = btn}
+        end
+
+        btn.MouseButton1Click:Connect(selectThis)
+
+        btn.MouseEnter:Connect(function()
+            if not win.active or win.active.btn ~= btn then
+                tween(btn, {BackgroundTransparency = 0.8})
+            end
+        end)
+        btn.MouseLeave:Connect(function()
+            if not win.active or win.active.btn ~= btn then
+                tween(btn, {BackgroundTransparency = 1})
+            end
+        end)
+
+        if not win.active then selectThis() end
+
+        local tab = {}
+
+        function tab:Button(name, callback)
+            local b = make("TextButton", page, {
+                BackgroundColor3 = Theme.Card,
+                Size = UDim2.new(1, 0, 0, 32),
+                Font = Enum.Font.Gotham,
+                Text = name,
+                TextColor3 = Theme.Text,
+                TextSize = 13,
+                AutoButtonColor = false
+            })
+            corner(b)
+            stroke(b)
+            b.MouseEnter:Connect(function() tween(b, {BackgroundColor3 = Theme.Accent}) end)
+            b.MouseLeave:Connect(function() tween(b, {BackgroundColor3 = Theme.Card}) end)
+            b.MouseButton1Click:Connect(function() pcall(callback) end)
+        end
+
+        function tab:Toggle(name, default, callback)
+            local state = default or false
+
+            local f = make("Frame", page, {BackgroundColor3 = Theme.Card, Size = UDim2.new(1, 0, 0, 32)})
+            corner(f) stroke(f)
+
+            make("TextLabel", f, {
+                BackgroundTransparency = 1,
+                Position = UDim2.new(0, 10, 0, 0),
+                Size = UDim2.new(1, -55, 1, 0),
+                Font = Enum.Font.Gotham,
+                Text = name,
+                TextColor3 = Theme.Text,
+                TextSize = 13,
+                TextXAlignment = Enum.TextXAlignment.Left
+            })
+
+            local sw = make("Frame", f, {
+                BackgroundColor3 = state and Theme.Accent or Color3.fromRGB(55, 55, 70),
+                Position = UDim2.new(1, -48, 0.5, -10),
+                Size = UDim2.new(0, 40, 0, 20)
+            })
+            corner(sw, 10)
+
+            local dot = make("Frame", sw, {
+                BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+                Position = state and UDim2.new(1, -18, 0.5, -8) or UDim2.new(0, 2, 0.5, -8),
+                Size = UDim2.new(0, 16, 0, 16)
+            })
+            corner(dot, 8)
+
+            make("TextButton", f, {BackgroundTransparency = 1, Size = UDim2.new(1, 0, 1, 0), Text = ""}).MouseButton1Click:Connect(function()
+                state = not state
+                tween(sw, {BackgroundColor3 = state and Theme.Accent or Color3.fromRGB(55, 55, 70)})
+                tween(dot, {Position = state and UDim2.new(1, -18, 0.5, -8) or UDim2.new(0, 2, 0.5, -8)})
+                pcall(callback, state)
+            end)
+        end
+
+        function tab:Slider(name, min, max, default, callback)
+            local val = default or min
+
+            local f = make("Frame", page, {BackgroundColor3 = Theme.Card, Size = UDim2.new(1, 0, 0, 48)})
+            corner(f) stroke(f)
+
+            make("TextLabel", f, {
+                BackgroundTransparency = 1,
+                Position = UDim2.new(0, 10, 0, 3),
+                Size = UDim2.new(0.6, 0, 0, 18),
+                Font = Enum.Font.Gotham,
+                Text = name,
+                TextColor3 = Theme.Text,
+                TextSize = 13,
+                TextXAlignment = Enum.TextXAlignment.Left
+            })
+
+            local vLabel = make("TextLabel", f, {
+                BackgroundTransparency = 1,
+                Position = UDim2.new(0.6, 0, 0, 3),
+                Size = UDim2.new(0.4, -10, 0, 18),
+                Font = Enum.Font.GothamBold,
+                Text = tostring(val),
+                TextColor3 = Theme.Accent,
+                TextSize = 13,
+                TextXAlignment = Enum.TextXAlignment.Right
+            })
+
+            local track = make("Frame", f, {
+                BackgroundColor3 = Color3.fromRGB(45, 45, 60),
+                Position = UDim2.new(0, 10, 0, 28),
+                Size = UDim2.new(1, -20, 0, 8)
+            })
+            corner(track, 4)
+
+            local pct = (val - min) / (max - min)
+            local fill = make("Frame", track, {BackgroundColor3 = Theme.Accent, Size = UDim2.new(pct, 0, 1, 0)})
+            corner(fill, 4)
+
+            local knob = make("Frame", track, {
+                BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+                Position = UDim2.new(pct, -7, 0.5, -7),
+                Size = UDim2.new(0, 14, 0, 14),
+                ZIndex = 2
+            })
+            corner(knob, 7)
+
+            local sliding = false
+            track.InputBegan:Connect(function(i)
+                if i.UserInputType == Enum.UserInputType.MouseButton1 then sliding = true end
+            end)
+            track.InputEnded:Connect(function(i)
+                if i.UserInputType == Enum.UserInputType.MouseButton1 then sliding = false end
+            end)
+            UserInputService.InputChanged:Connect(function(i)
+                if sliding and i.UserInputType == Enum.UserInputType.MouseMovement then
+                    local p = math.clamp((i.Position.X - track.AbsolutePosition.X) / track.AbsoluteSize.X, 0, 1)
+                    val = math.floor(min + (max - min) * p)
+                    vLabel.Text = tostring(val)
+                    tween(fill, {Size = UDim2.new(p, 0, 1, 0)}, 0.05)
+                    tween(knob, {Position = UDim2.new(p, -7, 0.5, -7)}, 0.05)
+                    pcall(callback, val)
+                end
+            end)
+        end
+
+        function tab:Dropdown(name, options, default, callback)
+            local val = default or options[1] or "..."
+            local open = false
+
+            local f = make("Frame", page, {
+                BackgroundColor3 = Theme.Card,
+                Size = UDim2.new(1, 0, 0, 32),
+                ClipsDescendants = true
+            })
+            corner(f) stroke(f)
+
+            local btn2 = make("TextButton", f, {
+                BackgroundTransparency = 1,
+                Size = UDim2.new(1, 0, 0, 32),
+                Font = Enum.Font.Gotham,
+                Text = "  " .. name .. ": " .. val,
+                TextColor3 = Theme.Text,
+                TextSize = 13,
+                TextXAlignment = Enum.TextXAlignment.Left
+            })
+
+            local arrow = make("TextLabel", f, {
+                BackgroundTransparency = 1,
+                Position = UDim2.new(1, -22, 0, 0),
+                Size = UDim2.new(0, 18, 0, 32),
+                Font = Enum.Font.GothamBold,
+                Text = "v",
+                TextColor3 = Theme.Dim,
+                TextSize = 11
+            })
+
+            local list = make("Frame", f, {
+                BackgroundTransparency = 1,
+                Position = UDim2.new(0, 0, 0, 32),
+                Size = UDim2.new(1, 0, 0, #options * 28)
+            })
+            make("UIListLayout", list)
+
+            for _, opt in ipairs(options) do
+                local ob = make("TextButton", list, {
+                    BackgroundTransparency = 1,
+                    Size = UDim2.new(1, 0, 0, 28),
+                    Font = Enum.Font.Gotham,
+                    Text = "    " .. opt,
+                    TextColor3 = Theme.Dim,
+                    TextSize = 12,
+                    TextXAlignment = Enum.TextXAlignment.Left
+                })
+                ob.MouseEnter:Connect(function() tween(ob, {TextColor3 = Theme.Text}) end)
+                ob.MouseLeave:Connect(function() tween(ob, {TextColor3 = Theme.Dim}) end)
+                ob.MouseButton1Click:Connect(function()
+                    val = opt
+                    btn2.Text = "  " .. name .. ": " .. opt
+                    open = false
+                    tween(f, {Size = UDim2.new(1, 0, 0, 32)})
+                    tween(arrow, {Rotation = 0})
+                    pcall(callback, opt)
+                end)
+            end
+
+            btn2.MouseButton1Click:Connect(function()
+                open = not open
+                tween(f, {Size = open and UDim2.new(1, 0, 0, 32 + #options * 28) or UDim2.new(1, 0, 0, 32)})
+                tween(arrow, {Rotation = open and 180 or 0})
+            end)
+        end
+
+        function tab:Label(text)
+            local l = make("TextLabel", page, {
+                BackgroundTransparency = 1,
+                Size = UDim2.new(1, 0, 0, 22),
+                Font = Enum.Font.Gotham,
+                Text = text,
+                TextColor3 = Theme.Dim,
+                TextSize = 12,
+                TextXAlignment = Enum.TextXAlignment.Left
+            })
+            local api = {}
+            function api:Set(t) l.Text = t end
+            return api
+        end
+
+        return tab
+    end
+
+    return win
+end
+
+return Library
